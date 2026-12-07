@@ -1,9 +1,11 @@
 import { Resend } from "resend";
 
+type Message = { subject: string; text: string; html?: string };
+
 // Sends email through Resend. Email is a convenience on top of what's saved in
 // the database, so it is skipped until Resend is set up, and a failure is
 // logged and reported as false rather than stopping the request.
-async function send({ to, subject, text, replyTo }: { to: string; subject: string; text: string; replyTo?: string | null }) {
+async function send({ to, subject, text, html, replyTo }: Message & { to: string; replyTo?: string | null }) {
   const { RESEND_API_KEY, RESEND_FROM_EMAIL } = process.env;
   if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) return false;
 
@@ -13,6 +15,7 @@ async function send({ to, subject, text, replyTo }: { to: string; subject: strin
       to,
       subject,
       text,
+      ...(html ? { html } : {}),
       ...(replyTo ? { reply_to: replyTo } : {}),
     });
     if (error) {
@@ -27,13 +30,13 @@ async function send({ to, subject, text, replyTo }: { to: string; subject: strin
 }
 
 // To Sabha (ARTIST_NOTIFY_EMAIL): new inquiries and sales.
-export async function emailArtist({ subject, text, replyTo }: { subject: string; text: string; replyTo?: string | null }) {
+export async function emailArtist({ replyTo, ...message }: Message & { replyTo?: string | null }) {
   const to = process.env.ARTIST_NOTIFY_EMAIL;
   if (!to) return false;
-  return send({ to, subject, text, replyTo });
+  return send({ to, replyTo, ...message });
 }
 
 // To a buyer (e.g. "your order has shipped"). Their replies go to Sabha.
-export async function emailBuyer({ to, subject, text }: { to: string; subject: string; text: string }) {
-  return send({ to, subject, text, replyTo: process.env.ARTIST_NOTIFY_EMAIL });
+export async function emailBuyer({ to, ...message }: Message & { to: string }) {
+  return send({ to, replyTo: process.env.ARTIST_NOTIFY_EMAIL, ...message });
 }

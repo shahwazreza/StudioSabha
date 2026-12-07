@@ -3,7 +3,8 @@ import crypto from "crypto";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getSquareOrderRecipient, SquareAddress, SquareRecipient } from "@/lib/square";
 import { emailArtist } from "@/lib/email";
-import { ShippingAddress, formatPrice, shippingLines } from "@/lib/types";
+import { EmailBuyer, loadEmailItems, refundEmail, saleEmail } from "@/lib/email-templates";
+import { ShippingAddress } from "@/lib/types";
 import { siteUrl } from "@/lib/site";
 
 type SquarePayment = {
@@ -14,7 +15,7 @@ type SquarePayment = {
   shipping_address?: SquareAddress;
 };
 
-type Buyer = { name: string | null; email: string | null; address: ShippingAddress | null };
+type Buyer = EmailBuyer;
 
 // Configure this URL in Square Developer Dashboard > Webhooks, subscribed to
 // the "payment.updated" event. Docs:
@@ -82,9 +83,9 @@ async function recordPayment(payment: SquarePayment, squareOrderId: string) {
     })
     .eq("id", order.id);
 
-  const works = (items ?? []).map((i) => i.title_snapshot).join(", ") || "a piece";
+  const emailItems = await loadEmailItems(supabase, items ?? []);
   await emailArtist({
-    ...(alreadySold ? refundEmail(works, order.total_cents, buyer) : saleEmail(works, order.total_cents, buyer)),
+    ...(alreadySold ? refundEmail(emailItems, order.total_cents, buyer) : saleEmail(emailItems, order.total_cents, buyer)),
     replyTo: buyer.email,
   });
 }
@@ -118,44 +119,6 @@ async function buyerDetails(payment: SquarePayment, squareOrderId: string): Prom
       }
     : null;
   return { name, email, address };
-}
-
-function contactLine(buyer: Buyer) {
-  return buyer.email
-    ? `Buyer's email: ${buyer.email} (reply to this email to write to them).`
-    : "Square didn't send the buyer's email; you'll find it on the payment in your Square Dashboard.";
-}
-
-function saleEmail(works: string, totalCents: number, buyer: Buyer) {
-  const shipTo = shippingLines(buyer.address);
-  return {
-    subject: `Sold: ${works}, ${formatPrice(totalCents)}`,
-    text: [
-      `You sold ${works} for ${formatPrice(totalCents)}.`,
-      "",
-      "Ship to:",
-      ...(shipTo.length ? shipTo : ["(No address came through; check the payment in your Square Dashboard.)"]),
-      ...(buyer.address?.phone ? [`Phone: ${buyer.address.phone}`] : []),
-      "",
-      contactLine(buyer),
-      "",
-      "This order is also in the studio admin under Orders.",
-    ].join("\n"),
-  };
-}
-
-function refundEmail(works: string, totalCents: number, buyer: Buyer) {
-  return {
-    subject: `Refund needed: ${works}, ${formatPrice(totalCents)}`,
-    text: [
-      `${buyer.name ?? "A buyer"} paid ${formatPrice(totalCents)} for ${works}, but it had already sold to someone else a moment earlier, so there's no copy left for them.`,
-      "",
-      "Please refund this payment in your Square Dashboard (Transactions) and let the buyer know.",
-      contactLine(buyer),
-      "",
-      `The order is marked "Needs refund" in the studio admin under Orders.`,
-    ].join("\n"),
-  };
 }
 
 function verifySignature(rawBody: string, signature: string | null) {

@@ -143,6 +143,21 @@ describe("PaymentController: buyer details and the email to Sabha", () => {
     expect(email.text).toContain("Ship to:\nJane Doe\n123 Main St\nApt 4\nAustin, TX 78701\nUS\nPhone: +15125550100");
   });
 
+  test("the sale email also comes as a designed HTML email, with the piece's photo", async () => {
+    // Arrange: the piece has a photo and a web address
+    Object.assign(db.tables.artworks[0], { slug: "monsoon", image_urls: ["https://cdn.test/monsoon.jpg"] });
+    const body = paymentEvent();
+
+    // Act
+    await notify(body, sign(body));
+
+    // Assert
+    const { html } = mockEmail.mock.calls[0][0];
+    expect(html).toContain("STUDIOSABHA");
+    expect(html).toContain('src="https://cdn.test/monsoon.jpg"');
+    expect(html).toContain(`href="${SITE}/artwork/monsoon"`);
+  });
+
   test("if Square's order can't be read, the payment is still recorded using the payment's own details", async () => {
     // Arrange
     mockRecipient.mockRejectedValue(new Error("Square is down"));

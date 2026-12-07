@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { emailArtist } from "@/lib/email";
+import { inquiryEmail } from "@/lib/email-templates";
 import { INQUIRY_TYPE_LABELS, InquiryType } from "@/lib/types";
 
 const MAX_PHOTOS = 5;
@@ -95,28 +96,29 @@ export async function POST(req: NextRequest) {
 
   // Email is a convenience on top of the saved inquiry; skip it until Resend is set up.
   if (process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL && process.env.ARTIST_NOTIFY_EMAIL) {
-    let artworkLine = "";
+    let artworkLine: string | null = null;
     if (artworkId) {
       const { data: artwork } = await supabase
         .from("artworks")
         .select("title, catalogue_number")
         .eq("id", artworkId)
         .maybeSingle();
-      if (artwork) artworkLine = `About: Cat. ${artwork.catalogue_number ?? "?"}, ${artwork.title}\n`;
+      if (artwork) artworkLine = `Cat. ${artwork.catalogue_number ?? "?"}, ${artwork.title}`;
     }
-    const header = [
-      `${INQUIRY_TYPE_LABELS[inquiryType]} from ${name} <${email}>`,
-      artworkLine.trim(),
-      subject ? `Subject: ${subject}` : "",
-      roughSize ? `Rough size: ${roughSize}` : "",
-      referencePaths.length ? `Reference photos: ${referencePaths.length} (view them in the studio admin under Inquiries)` : "",
-    ].filter(Boolean);
 
     // The inquiry is already saved, so a failed email loses nothing; she'll see it in the admin.
     await emailArtist({
       replyTo: email,
-      subject: `${INQUIRY_TYPE_LABELS[inquiryType]}: ${subject ?? `message from ${name}`}`,
-      text: `${header.join("\n")}\n\n${message}`,
+      ...inquiryEmail({
+        typeLabel: INQUIRY_TYPE_LABELS[inquiryType],
+        name,
+        email,
+        subject,
+        artworkLine,
+        roughSize,
+        photoCount: referencePaths.length,
+        message,
+      }),
     });
   }
 

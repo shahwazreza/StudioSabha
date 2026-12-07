@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { emailBuyer } from "@/lib/email";
-import { trackingUrl } from "@/lib/types";
+import { loadEmailItems, shippedEmail } from "@/lib/email-templates";
 
 export type OrderActionResult = { ok: true; emailed?: boolean } | { ok: false; error: string };
 
@@ -47,11 +47,11 @@ export async function markShipped(
 
   if (!details.emailBuyer || !order.customer_email) return { ok: true, emailed: false };
 
-  const { data: items } = await supabase.from("order_items").select("title_snapshot").eq("order_id", order.id);
-  const works = (items ?? []).map((i) => i.title_snapshot).join(", ") || "your order";
+  const { data: items } = await supabase.from("order_items").select("title_snapshot, artwork_id").eq("order_id", order.id);
+  const emailItems = await loadEmailItems(supabase, items ?? []);
   const emailed = await emailBuyer({
     to: order.customer_email,
-    ...shippedEmail(order.customer_name, works, carrier, trackingNumber),
+    ...shippedEmail(order.customer_name, emailItems, carrier, trackingNumber),
   });
   return { ok: true, emailed };
 }
@@ -71,26 +71,4 @@ export async function markRefunded(orderId: string): Promise<OrderActionResult> 
     .maybeSingle();
   if (!order) return { ok: false, error: "This order couldn't be marked as refunded. Refresh the page and try again." };
   return { ok: true };
-}
-
-function shippedEmail(name: string | null, works: string, carrier: string | null, trackingNumber: string | null) {
-  const firstName = name?.trim().split(/\s+/)[0];
-  const link = trackingUrl(carrier, trackingNumber);
-  return {
-    subject: "Your StudioSabha order has shipped",
-    text: [
-      firstName ? `Hi ${firstName},` : "Hello,",
-      "",
-      `Your order is on its way: ${works}.`,
-      ...(carrier || trackingNumber ? [""] : []),
-      ...(carrier ? [`Carrier: ${carrier}`] : []),
-      ...(trackingNumber ? [`Tracking number: ${trackingNumber}`] : []),
-      ...(link ? [`Track it: ${link}`] : []),
-      "",
-      "If you have any questions, just reply to this email.",
-      "",
-      "Thank you for your order,",
-      "StudioSabha",
-    ].join("\n"),
-  };
 }

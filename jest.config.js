@@ -19,5 +19,6 @@ module.exports = createJestConfig({
     "app/api/contact/route.ts",
     "app/admin/order-actions.ts",
     "lib/holds.ts",
+    "lib/email-templates.ts",
   ],
 });

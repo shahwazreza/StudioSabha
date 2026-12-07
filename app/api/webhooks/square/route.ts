@@ -4,6 +4,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { getSquareOrderRecipient, SquareAddress, SquareRecipient } from "@/lib/square";
 import { emailArtist } from "@/lib/email";
 import { ShippingAddress, formatPrice, shippingLines } from "@/lib/types";
+import { siteUrl } from "@/lib/site";
 
 type SquarePayment = {
   id: string;
@@ -97,19 +98,23 @@ async function buyerDetails(payment: SquarePayment, squareOrderId: string): Prom
   } catch (err) {
     console.error("Could not read the buyer's details from Square:", err);
   }
-  const a = recipient?.address ?? payment.shipping_address ?? null;
-  const name = recipient?.display_name || [a?.first_name, a?.last_name].filter(Boolean).join(" ") || null;
-  const email = recipient?.email_address || payment.buyer_email_address || null;
+  // Square can send placeholder fields that are blank or just spaces; treat
+  // those as missing so the fallbacks below are used instead.
+  const text = (value: string | undefined | null) => value?.trim() || null;
+  const hasStreet = (addr: SquareAddress | undefined) => Boolean(text(addr?.address_line_1));
+  const a = hasStreet(recipient?.address) ? recipient!.address! : hasStreet(payment.shipping_address) ? payment.shipping_address! : null;
+  const name = text(recipient?.display_name) || text([a?.first_name, a?.last_name].map(text).filter(Boolean).join(" "));
+  const email = text(recipient?.email_address) || text(payment.buyer_email_address);
   const address: ShippingAddress | null = a
     ? {
         name,
-        phone: recipient?.phone_number ?? null,
-        line1: a.address_line_1 ?? null,
-        line2: a.address_line_2 ?? null,
-        city: a.locality ?? null,
-        state: a.administrative_district_level_1 ?? null,
-        postal_code: a.postal_code ?? null,
-        country: a.country ?? null,
+        phone: text(recipient?.phone_number),
+        line1: text(a.address_line_1),
+        line2: text(a.address_line_2),
+        city: text(a.locality),
+        state: text(a.administrative_district_level_1),
+        postal_code: text(a.postal_code),
+        country: text(a.country),
       }
     : null;
   return { name, email, address };
@@ -156,7 +161,7 @@ function refundEmail(works: string, totalCents: number, buyer: Buyer) {
 function verifySignature(rawBody: string, signature: string | null) {
   if (!signature || !process.env.SQUARE_WEBHOOK_SIGNATURE_KEY) return false;
   const hmac = crypto.createHmac("sha256", process.env.SQUARE_WEBHOOK_SIGNATURE_KEY);
-  hmac.update(process.env.NEXT_PUBLIC_SITE_URL + "/api/webhooks/square" + rawBody);
+  hmac.update(siteUrl() + "/api/webhooks/square" + rawBody);
   const expected = Buffer.from(hmac.digest("base64"));
   const given = Buffer.from(signature);
   // timingSafeEqual throws on different lengths, so check that first.

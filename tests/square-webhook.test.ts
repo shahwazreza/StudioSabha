@@ -170,6 +170,29 @@ describe("PaymentController: buyer details and the email to Sabha", () => {
     expect(db.tables.artworks[0]).toMatchObject({ quantity_available: 0, status: "sold_out" });
   });
 
+  test("blank placeholder fields from Square are ignored in favour of the payment's real details", async () => {
+    // Arrange: what Square's sandbox sent: a recipient whose name is just spaces, no address
+    mockRecipient.mockResolvedValue({ display_name: "  ", email_address: "", address: { address_line_1: " " } });
+    const body = JSON.stringify({
+      type: "payment.updated",
+      data: { object: { payment: {
+        id: "pay-1", order_id: "sq-order-1", status: "COMPLETED", buyer_email_address: "jane@example.com",
+        shipping_address: { first_name: "Jane", last_name: "Doe", address_line_1: "123 Main St", locality: "Austin", country: "US" },
+      } } },
+    });
+
+    // Act
+    await notify(body, sign(body));
+
+    // Assert
+    expect(db.tables.orders[0]).toMatchObject({
+      customer_name: "Jane Doe",
+      customer_email: "jane@example.com",
+      shipping_address: expect.objectContaining({ name: "Jane Doe", line1: "123 Main St", city: "Austin", country: "US" }),
+    });
+    expect(mockEmail.mock.calls[0][0].text).toContain("Ship to:\nJane Doe\n123 Main St\nAustin\nUS");
+  });
+
   test("a payment that matches no website order (e.g. an in-person Square sale) is ignored", async () => {
     // Arrange
     const body = paymentEvent("sq-in-person");
@@ -333,6 +356,19 @@ describe("SignatureVerifier.verify (NFR-3)", () => {
     expect(signature).toHaveLength(44);
     expect(res.status).toBe(401);
     expect(mockClient).not.toHaveBeenCalled();
+  });
+
+  test("a trailing slash on NEXT_PUBLIC_SITE_URL doesn't break the signature check", async () => {
+    // Arrange: the address saved in the host's settings as "https://studiosabha.test/"
+    process.env.NEXT_PUBLIC_SITE_URL = SITE + "/";
+    const body = paymentEvent();
+
+    // Act: Square signs with the address registered in its dashboard (no trailing slash)
+    const res = await notify(body, sign(body));
+
+    // Assert
+    expect(res.status).toBe(200);
+    expect(db.tables.orders[0].status).toBe("paid");
   });
 
   test("B5: a correctly signed notification is accepted with 200", async () => {

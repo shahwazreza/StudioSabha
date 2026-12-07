@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createSquareCheckoutLink, deleteSquarePaymentLink } from "@/lib/square";
 import { createServiceClient } from "@/lib/supabase/server";
 import { saleEnded } from "@/lib/types";
+import { siteUrl } from "@/lib/site";
 import {
   HOLD_COOKIE,
   HOLD_COOKIE_MAX_AGE,
@@ -96,7 +97,7 @@ export async function POST(req: NextRequest) {
 
   let link: Awaited<ReturnType<typeof createSquareCheckoutLink>>;
   try {
-    link = await createSquareCheckoutLink([item], `${process.env.NEXT_PUBLIC_SITE_URL}/thank-you`);
+    link = await createSquareCheckoutLink([item], `${siteUrl()}/thank-you`);
   } catch (err) {
     console.error(err);
     return NextResponse.json({ error: "Could not start checkout." }, { status: 500 });

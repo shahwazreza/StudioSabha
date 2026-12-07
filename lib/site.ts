@@ -11,3 +11,10 @@ export const NAV_LINKS = [
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
 ];
+
+// The site's public address (NEXT_PUBLIC_SITE_URL) without a trailing slash,
+// so "https://example.com/" and "https://example.com" both work. Square's
+// webhook signature is checked against this exact address.
+export function siteUrl() {
+  return (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/+$/, "");
+}

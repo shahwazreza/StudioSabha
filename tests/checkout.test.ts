@@ -302,6 +302,20 @@ describe("Checkout hold: Buy now holds a copy for 30 minutes", () => {
   });
 });
 
+describe("Checkout: Square's return address", () => {
+  test("a trailing slash on NEXT_PUBLIC_SITE_URL still sends buyers to /thank-you (not //thank-you)", async () => {
+    // Arrange
+    process.env.NEXT_PUBLIC_SITE_URL = "https://studiosabha.test/";
+    useDatabase([artwork()]);
+
+    // Act
+    await buyNow({ artworkId: "art-1" });
+
+    // Assert
+    expect(mockSquare).toHaveBeenCalledWith(expect.any(Array), "https://studiosabha.test/thank-you");
+  });
+});
+
 describe("Checkout hold: the artwork page asks whether to show 'Reserved'", () => {
   test("another shopper's hold on the last copy shows as reserved", async () => {
     // Arrange

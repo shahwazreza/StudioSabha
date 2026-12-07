@@ -59,6 +59,51 @@ export const INQUIRY_TYPE_LABELS: Record<InquiryType, string> = {
   question: "Question",
 };
 
+// Where a paid order ships, saved from Square checkout (orders.shipping_address).
+export type ShippingAddress = {
+  name: string | null;
+  phone: string | null;
+  line1: string | null;
+  line2: string | null;
+  city: string | null;
+  state: string | null;
+  postal_code: string | null;
+  country: string | null;
+};
+
+// The address as label lines: name, street, "City, ST 12345", country.
+export function shippingLines(a: ShippingAddress | null | undefined): string[] {
+  if (!a) return [];
+  const region = [a.state, a.postal_code].filter(Boolean).join(" ");
+  const cityLine = [a.city, region].filter(Boolean).join(", ");
+  return [a.name, a.line1, a.line2, cityLine, a.country].filter((line): line is string => Boolean(line));
+}
+
+// Suggested carriers in the "Mark as shipped" form (any name can be typed).
+export const CARRIERS = ["USPS", "UPS", "FedEx", "DHL"];
+
+const TRACKING_URLS: Record<string, string> = {
+  usps: "https://tools.usps.com/go/TrackConfirmAction?tLabels=",
+  ups: "https://www.ups.com/track?tracknum=",
+  fedex: "https://www.fedex.com/fedextrack/?trknbr=",
+};
+
+// A tracking page link for the carriers we know; null for any other.
+export function trackingUrl(carrier: string | null | undefined, trackingNumber: string | null | undefined) {
+  const base = carrier ? TRACKING_URLS[carrier.trim().toLowerCase()] : undefined;
+  const number = trackingNumber?.replace(/\s+/g, "");
+  return base && number ? base + encodeURIComponent(number) : null;
+}
+
+// Order statuses Sabha sees. Unpaid checkouts (pending, expired) never show.
+export const ORDER_STATUS_LABELS: Record<string, string> = {
+  paid: "To ship",
+  needs_refund: "Needs refund",
+  fulfilled: "Shipped",
+  refunded: "Refunded",
+  cancelled: "Cancelled",
+};
+
 export const NEW_DAYS = 60;
 
 export function isNew(a: Pick<Artwork, "marked_new_at">) {

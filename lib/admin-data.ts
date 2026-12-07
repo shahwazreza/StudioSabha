@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { Artwork, Inquiry, newFirst, withSaleExpiry } from "@/lib/types";
+import { Artwork, Inquiry, ShippingAddress, newFirst, withSaleExpiry } from "@/lib/types";
 import { attachSizes } from "@/lib/artworks";
 import { isDemoMode, DEMO_ARTWORKS } from "@/lib/demo-data";
 
@@ -8,9 +8,14 @@ import { isDemoMode, DEMO_ARTWORKS } from "@/lib/demo-data";
 export type OrderRow = {
   id: string;
   created_at: string;
+  customer_name: string | null;
   customer_email: string | null;
+  shipping_address: ShippingAddress | null;
   total_cents: number;
-  status: string;
+  status: string; // paid (to ship) | needs_refund | fulfilled (shipped) | refunded | cancelled
+  shipped_at: string | null;
+  shipping_carrier: string | null;
+  tracking_number: string | null;
   order_items: { title_snapshot: string }[];
 };
 
@@ -34,8 +39,11 @@ export async function getAdminOrders(limit?: number): Promise<OrderRow[]> {
   if (isDemoMode) return [];
   let query = createClient()
     .from("orders")
-    .select("id, created_at, customer_email, total_cents, status, order_items(title_snapshot)")
-    .neq("status", "pending") // abandoned checkouts stay pending; they aren't sales
+    .select(
+      "id, created_at, customer_name, customer_email, shipping_address, total_cents, status, shipped_at, shipping_carrier, tracking_number, order_items(title_snapshot)"
+    )
+    // Unpaid checkouts (pending, or expired after the 30-minute hold) aren't sales.
+    .in("status", ["paid", "needs_refund", "fulfilled", "refunded", "cancelled"])
     .order("created_at", { ascending: false });
   if (limit) query = query.limit(limit);
   const { data } = await query.returns<OrderRow[]>();

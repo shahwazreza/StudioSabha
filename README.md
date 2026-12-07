@@ -12,7 +12,7 @@ My cousin contacted me to create a website where she can showcase her art and po
 |---|---|
 | Web app | Next.js 14 (App Router), TypeScript, Tailwind CSS |
 | Database, login, image storage | Supabase (Postgres, Auth, Storage) |
-| Payments | Square Checkout API (integration built, account not yet connected) |
+| Payments | Square Checkout API (integration built, account not yet connected); no shipping fee for now |
 | Email | Resend (integration built, account not yet connected) |
 | "View on your wall" | Google model-viewer (iPhone AR Quick Look, Android Scene Viewer) |
 | Hosting | To be decided (Vercel or AWS Amplify) |
@@ -23,13 +23,15 @@ My cousin contacted me to create a website where she can showcase her art and po
 - **Index:** announcement banners, a homepage slideshow, available work, About the artist and highlights.
 - **Shop:** grid or list view, with filters for originals, prints and pieces on sale.
 - **Artwork pages:** full, uncropped photos plus a "painting on a wall" room photo, sizes with their own price and stock, sale prices with an end date, **Buy now** or **Ask about it**, and **View on your wall** (real-size AR on phones).
+- **Checkout:** Square's hosted payment page, which also collects the shipping address. **Buy now** holds the piece for 30 minutes so two people can't pay for the same copy; others see **Reserved** meanwhile. Afterwards the buyer lands on a thank-you page.
 - **About:** the artist's bio, exhibitions and a portfolio of work not for sale.
 - **Commissions and Contact:** an inquiry form with optional reference photos.
 
 **Studio admin (login required)**
 - Add, edit and delete artwork: photos, sizes, sale prices, NEW label, homepage slideshow, status.
 - Create "painting on a wall" photos from room templates.
-- View orders; reply to, mark and delete inquiries.
+- Manage orders: get an email for each sale, see a **To ship** list with each buyer's address, and **Mark as shipped** with an optional carrier and tracking number (which can email the buyer that it's on its way). If two people still manage to pay for the last copy, the second order is marked **Needs refund**, Sabha is emailed, and she marks it refunded after refunding it in Square.
+- Reply to, mark and delete inquiries.
 - Schedule homepage announcements, with optional countdowns.
 - Edit the About section, portrait and exhibitions.
 
@@ -42,12 +44,12 @@ Prioritized tasks from [PROCESS.md](PROCESS.md):
 | # | Task | Status |
 |---|---|---|
 | 1 | Artwork upload with images, title, medium and price | Done |
-| 2 | Availability status (available, reserved, sold) | Partly done: available, sold, inquire only, portfolio and hidden exist; **reserved** not yet |
+| 2 | Availability status (available, reserved, sold) | Done: available, reserved (30-minute hold at checkout), sold, plus inquire only, portfolio and hidden |
 | 3 | Public gallery to browse artwork | Done |
 | 4 | Custom commission request form | Done |
 | 5 | Non-technical admin dashboard for artwork and orders | Done |
 | 6 | "See it on your wall" preview | Done (phone AR and room photos) |
-| 7 | Secure online payment | In progress: checkout and payment webhook built; Square account not yet connected |
+| 7 | Secure online payment | In progress: checkout, shipping address, checkout hold, payment webhook and sale emails built; Square and Resend accounts not yet connected |
 | 8 | Deploy to a custom `.com` domain | Not started (hosting being decided) |
 
 ## Diagrams

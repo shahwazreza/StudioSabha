@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Resend } from "resend";
 import { createServiceClient } from "@/lib/supabase/server";
+import { emailArtist } from "@/lib/email";
 import { INQUIRY_TYPE_LABELS, InquiryType } from "@/lib/types";
 
 const MAX_PHOTOS = 5;
@@ -112,18 +112,12 @@ export async function POST(req: NextRequest) {
       referencePaths.length ? `Reference photos: ${referencePaths.length} (view them in the studio admin under Inquiries)` : "",
     ].filter(Boolean);
 
-    try {
-      await new Resend(process.env.RESEND_API_KEY).emails.send({
-        from: process.env.RESEND_FROM_EMAIL,
-        to: process.env.ARTIST_NOTIFY_EMAIL,
-        reply_to: email,
-        subject: `${INQUIRY_TYPE_LABELS[inquiryType]}: ${subject ?? `message from ${name}`}`,
-        text: `${header.join("\n")}\n\n${message}`,
-      });
-    } catch (err) {
-      // The inquiry is already saved, so nothing is lost; she'll see it in /admin.
-      console.error("Resend send failed:", err);
-    }
+    // The inquiry is already saved, so a failed email loses nothing; she'll see it in the admin.
+    await emailArtist({
+      replyTo: email,
+      subject: `${INQUIRY_TYPE_LABELS[inquiryType]}: ${subject ?? `message from ${name}`}`,
+      text: `${header.join("\n")}\n\n${message}`,
+    });
   }
 
   return NextResponse.json({ ok: true });

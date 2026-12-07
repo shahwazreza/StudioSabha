@@ -17,5 +17,7 @@ module.exports = createJestConfig({
     "app/api/checkout/route.ts",
     "app/api/webhooks/square/route.ts",
     "app/api/contact/route.ts",
+    "app/admin/order-actions.ts",
+    "lib/holds.ts",
   ],
 });

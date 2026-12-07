@@ -1,6 +1,18 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Artwork, INQUIRY_TYPE_LABELS, displayPrice, formatCat, formatPrice, isNew, isOnSale, statusInfo } from "@/lib/types";
+import {
+  Artwork,
+  INQUIRY_TYPE_LABELS,
+  ORDER_STATUS_LABELS,
+  displayPrice,
+  formatCat,
+  formatPrice,
+  isNew,
+  isOnSale,
+  shippingLines,
+  statusInfo,
+  trackingUrl,
+} from "@/lib/types";
 import { InquiryWithPhotos, OrderRow } from "@/lib/admin-data";
 import InquiryActions from "./InquiryActions";
 import DeleteArtworkButton from "@/components/DeleteArtworkButton";
@@ -106,35 +118,131 @@ export function WorksTable({ works }: { works: Artwork[] }) {
   );
 }
 
+// Orders waiting on Sabha stand out in red.
+function OrderStatusTag({ status }: { status: string }) {
+  const attention = status === "paid" || status === "needs_refund";
+  return (
+    <span className={`tag ${attention ? "tag-accent" : "tag-neutral"} whitespace-nowrap`}>
+      {ORDER_STATUS_LABELS[status] ?? status}
+    </span>
+  );
+}
+
+function shortDate(iso: string) {
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+function orderWorks(o: OrderRow) {
+  return o.order_items.map((i) => i.title_snapshot).join(", ") || "—";
+}
+
+// "USPS 9400 1000…" with a link to the carrier's tracking page when known.
+function Tracking({ order }: { order: OrderRow }) {
+  if (!order.shipping_carrier && !order.tracking_number) return null;
+  const link = trackingUrl(order.shipping_carrier, order.tracking_number);
+  const label = [order.shipping_carrier, order.tracking_number].filter(Boolean).join(" ");
+  return link ? (
+    <a href={link} target="_blank" rel="noopener noreferrer" className="break-all">{label}</a>
+  ) : (
+    <span className="break-all">{label}</span>
+  );
+}
+
+function ShipToBlock({ order }: { order: OrderRow }) {
+  const lines = shippingLines(order.shipping_address);
+  if (!lines.length) return <div className="opacity-65">No address came through. Check the payment in your Square Dashboard.</div>;
+  return (
+    <>
+      {lines.map((line, i) => <div key={i} className={i === 0 ? "font-semibold" : ""}>{line}</div>)}
+      {order.shipping_address?.phone && <div className="opacity-65">{order.shipping_address.phone}</div>}
+    </>
+  );
+}
+
+// One order waiting on Sabha (to ship, or to refund), with everything she
+// needs to act on it; `children` holds the action button.
+export function OrderCard({ order, note, children }: { order: OrderRow; note?: string; children?: React.ReactNode }) {
+  return (
+    <div className="border-t-2 border-rule py-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="text-lg font-extrabold leading-tight">{orderWorks(order)}</div>
+        <div className="whitespace-nowrap font-extrabold">{formatPrice(order.total_cents)}</div>
+      </div>
+      <div className="mt-0.5 text-sm opacity-65">Paid {shortDate(order.created_at)}</div>
+      {note && <p className="m-0 mt-2 text-sm font-semibold text-accent-700">{note}</p>}
+      <div className="mt-3 grid gap-4 text-sm sm:grid-cols-2">
+        <div>
+          <div className="kicker mb-1">Ship to</div>
+          <ShipToBlock order={order} />
+        </div>
+        <div>
+          <div className="kicker mb-1">Buyer</div>
+          {order.customer_name && <div className="font-semibold">{order.customer_name}</div>}
+          {order.customer_email ? (
+            <a href={`mailto:${order.customer_email}`} className="break-all">{order.customer_email}</a>
+          ) : (
+            <div className="opacity-65">No email came through.</div>
+          )}
+        </div>
+      </div>
+      {children && <div className="mt-4">{children}</div>}
+    </div>
+  );
+}
+
 export function OrdersTable({ orders }: { orders: OrderRow[] }) {
   if (!orders.length) return <p className="py-4 opacity-65">No orders yet.</p>;
 
   return (
     <div className="overflow-x-auto">
-      <table className="table min-w-[560px]">
+      <table className="table min-w-[720px]">
         <thead>
           <tr>
             <th>Date</th>
             <th>Work</th>
             <th>Customer</th>
+            <th>Ship to</th>
             <th>Total</th>
             <th>Status</th>
           </tr>
         </thead>
         <tbody>
-          {orders.map((o) => (
-            <tr key={o.id}>
-              <td className="whitespace-nowrap">
-                {new Date(o.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-              </td>
-              <td className="font-semibold">{o.order_items.map((i) => i.title_snapshot).join(", ") || "—"}</td>
-              <td>{o.customer_email ?? "—"}</td>
-              <td className="font-extrabold">{formatPrice(o.total_cents)}</td>
-              <td>
-                <span className="tag tag-neutral capitalize">{o.status}</span>
-              </td>
-            </tr>
-          ))}
+          {orders.map((o) => {
+            // The name is the address's first line; show the rest under "Ship to".
+            const shipTo = shippingLines(o.shipping_address);
+            const addressLines = o.shipping_address?.name ? shipTo.slice(1) : shipTo;
+            return (
+              <tr key={o.id}>
+                <td className="whitespace-nowrap align-top">{shortDate(o.created_at)}</td>
+                <td className="align-top font-semibold">{orderWorks(o)}</td>
+                <td className="align-top">
+                  {o.customer_name && <div className="font-semibold">{o.customer_name}</div>}
+                  {o.customer_email ? (
+                    <a href={`mailto:${o.customer_email}`} className="break-all text-sm">{o.customer_email}</a>
+                  ) : (
+                    !o.customer_name && "—"
+                  )}
+                </td>
+                <td className="align-top text-sm">
+                  {addressLines.length ? addressLines.map((line, i) => <div key={i}>{line}</div>) : "—"}
+                  {o.shipping_address?.phone && <div className="opacity-65">{o.shipping_address.phone}</div>}
+                </td>
+                <td className="align-top font-extrabold">{formatPrice(o.total_cents)}</td>
+                <td className="align-top">
+                  <OrderStatusTag status={o.status} />
+                  {o.status === "fulfilled" && (
+                    <div className="mt-1.5 max-w-[200px] text-xs">
+                      {o.shipped_at && <div className="opacity-65">{shortDate(o.shipped_at)}</div>}
+                      <Tracking order={o} />
+                    </div>
+                  )}
+                  {o.status === "needs_refund" && (
+                    <div className="mt-1.5 max-w-[180px] text-xs opacity-65">Sold out before this payment. Refund it in Square.</div>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

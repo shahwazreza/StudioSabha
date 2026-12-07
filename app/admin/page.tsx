@@ -24,6 +24,8 @@ export default async function AdminOverview() {
   const prints = forSale.filter((w) => w.is_print);
   const printsLeft = prints.reduce((sum, w) => sum + w.quantity_available, 0);
   const newInquiries = inquiries.filter((i) => !i.replied_at);
+  const toShip = orders.filter((o) => o.status === "paid").length;
+  const needsRefund = orders.filter((o) => o.status === "needs_refund").length;
 
   const kpis = [
     { label: "Available", value: formatCat(forSale.length), detail: onRequest ? `for sale · ${onRequest} on request` : "works for sale", red: false },
@@ -55,6 +57,22 @@ export default async function AdminOverview() {
           </div>
         ))}
       </div>
+
+      {/* Orders waiting on Sabha. */}
+      {(toShip > 0 || needsRefund > 0) && (
+        <div className="flex flex-wrap gap-x-8 gap-y-1.5 border-b-2 border-rule px-5 py-3.5 text-[15px] font-extrabold md:px-10">
+          {needsRefund > 0 && (
+            <Link href={adminHref("/orders")} className="text-accent hover:text-accent-700">
+              {needsRefund} order{needsRefund === 1 ? " needs" : "s need"} a refund →
+            </Link>
+          )}
+          {toShip > 0 && (
+            <Link href={adminHref("/orders")} className="text-accent hover:text-accent-700">
+              {toShip} order{toShip === 1 ? "" : "s"} to ship →
+            </Link>
+          )}
+        </div>
+      )}
 
       <div className="flex flex-col md:grid md:grid-cols-[8fr_4fr]">
         <div className="order-2 px-5 py-5 md:order-1 md:border-r-2 md:border-rule md:px-10 md:py-7">

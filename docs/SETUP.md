@@ -57,7 +57,9 @@ credentials are added to `.env.local`.
 
 ### A. Supabase (database, login, image storage) — free tier is enough to start
 1. Create a project at [supabase.com](https://supabase.com).
-2. In the SQL Editor, paste and run everything in `supabase/schema.sql`.
+2. In the SQL Editor, paste and run everything in `supabase/schema.sql`,
+   then each file in `supabase/migrations/` in date order (each file says
+   at the top if it needs anything filled in first).
 3. Go to **Storage** → create a new **public** bucket named
    `artwork-images`.
 4. Go to **Authentication** → **Users** → add one user (the artist's
@@ -73,14 +75,18 @@ credentials are added to `.env.local`.
    first for testing.
 3. Under **Webhooks**, add an endpoint pointing at
    `https://your-domain.com/api/webhooks/square`, subscribed to the
-   `payment.updated` event, and copy the **Signature Key**.
+   `payment.updated` event, and copy the **Signature Key**. The URL must
+   be exactly `NEXT_PUBLIC_SITE_URL` + `/api/webhooks/square` (same `www`
+   or not, no trailing slash), or every payment notification is rejected.
 4. When ready to go live, switch to the **Production** access token and
    set `SQUARE_ENVIRONMENT=production`.
 
 ### C. Resend (contact form emails) — free tier covers this easily
 1. Create an account at [resend.com](https://resend.com).
 2. Verify a sending domain (or use their shared test address while
-   developing), grab an API key.
+   developing), grab an API key. The shared test address only delivers to
+   the Resend account owner's own email, so emails to the artist need the
+   verified domain.
 
 ### D. Environment variables
 Copy `.env.example` to `.env.local` and fill in everything from steps
@@ -130,8 +136,9 @@ you created in Supabase.
 - Multi-item cart (current flow is a direct single-item "Buy now" —
   simplest for mostly one-of-a-kind pieces; worth adding a cart if she
   sells a lot of prints people buy in bundles)
-- Shipping address collection / rate calculation (Square Checkout can
-  collect this — see `checkout_options` in `lib/square.ts`)
+- Shipping fees (the address is collected, but no shipping is charged;
+  Square's `checkout_options.shipping_fee` in `lib/square.ts` can add a
+  fixed fee)
 - Email receipt to the buyer (Square sends one by default; can be
   customized)
 - Image optimization / drag-to-reorder photos in the admin form

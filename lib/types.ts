@@ -119,6 +119,13 @@ export function newFirst<T extends Pick<Artwork, "marked_new_at">>(artworks: T[]
   return [...newOnes, ...artworks.filter((a) => !isNew(a))];
 }
 
+// Shop order: pieces marked NEW first (most recently marked first), then
+// everything else with the most recently added at the top.
+export function shopOrder<T extends Pick<Artwork, "marked_new_at" | "created_at">>(artworks: T[]): T[] {
+  const newestAdded = [...artworks].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  return newFirst(newestAdded);
+}
+
 export function formatPrice(cents: number) {
   return new Intl.NumberFormat("en-US", {
     style: "currency",

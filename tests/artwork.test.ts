@@ -1,6 +1,6 @@
 // Unit tests for the Artwork entity (design milestone §3), whose pricing
 // rules live in lib/types.ts. Covers REQ-5 (sale price and sale end date).
-import { Artwork, pieceSale, saleEnded, saleInfo, withSaleExpiry } from "@/lib/types";
+import { Artwork, pieceSale, saleEnded, saleInfo, shopOrder, withSaleExpiry } from "@/lib/types";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -103,5 +103,61 @@ describe("Artwork: sale price and sale end date (REQ-5)", () => {
     expect(shown.compare_at_cents).toBeNull();
     expect(shown.sizes?.map((s) => s.price_cents)).toEqual([6000, 9000]);
     expect(pieceSale(shown)).toBeNull();
+  });
+});
+
+describe("Shop order: NEW pieces first, then the most recently added", () => {
+  const added = (daysAgo: number) => new Date(Date.now() - daysAgo * DAY).toISOString();
+
+  test("a piece added later goes to the top, even without the NEW label", () => {
+    // Arrange: an older piece listed before a newer one
+    const older = makeArtwork({ id: "older", created_at: added(30) });
+    const newer = makeArtwork({ id: "newer", created_at: added(1) });
+
+    // Act
+    const order = shopOrder([older, newer]).map((a) => a.id);
+
+    // Assert
+    expect(order).toEqual(["newer", "older"]);
+  });
+
+  test("a NEW piece stays first however long ago it was added", () => {
+    // Arrange: added 90 days ago but marked NEW yesterday, vs. a piece added today
+    const markedNew = makeArtwork({ id: "marked-new", created_at: added(90), marked_new_at: added(1) });
+    const addedToday = makeArtwork({ id: "added-today", created_at: added(0) });
+
+    // Act
+    const order = shopOrder([addedToday, markedNew]).map((a) => a.id);
+
+    // Assert
+    expect(order).toEqual(["marked-new", "added-today"]);
+  });
+
+  test("several NEW pieces: the most recently marked comes first, then the rest newest first", () => {
+    // Arrange
+    const pieces = [
+      makeArtwork({ id: "plain-old", created_at: added(40) }),
+      makeArtwork({ id: "new-earlier", created_at: added(5), marked_new_at: added(10) }),
+      makeArtwork({ id: "plain-recent", created_at: added(2) }),
+      makeArtwork({ id: "new-latest", created_at: added(50), marked_new_at: added(3) }),
+    ];
+
+    // Act
+    const order = shopOrder(pieces).map((a) => a.id);
+
+    // Assert
+    expect(order).toEqual(["new-latest", "new-earlier", "plain-recent", "plain-old"]);
+  });
+
+  test("once the NEW label expires, the piece falls back to its place by date added", () => {
+    // Arrange: marked NEW 61 days ago (NEW lasts 60 days)
+    const expired = makeArtwork({ id: "expired-new", created_at: added(100), marked_new_at: added(61) });
+    const recent = makeArtwork({ id: "recent", created_at: added(10) });
+
+    // Act
+    const order = shopOrder([expired, recent]).map((a) => a.id);
+
+    // Assert
+    expect(order).toEqual(["recent", "expired-new"]);
   });
 });

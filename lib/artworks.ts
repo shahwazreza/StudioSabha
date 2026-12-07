@@ -1,5 +1,5 @@
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { Artwork, ArtworkSize, newFirst, withSaleExpiry } from "@/lib/types";
+import { Artwork, ArtworkSize, shopOrder, withSaleExpiry } from "@/lib/types";
 import { isDemoMode, DEMO_ARTWORKS } from "@/lib/demo-data";
 
 // Adds each piece's sizes (if any), in the order she set. Fetched separately
@@ -20,19 +20,19 @@ export async function attachSizes(artworks: Artwork[]): Promise<Artwork[]> {
   return artworks.map((a) => ({ ...a, sizes: byArtwork.get(a.id) ?? [] }));
 }
 
-// Everything a shopper is allowed to see: NEW pieces first, then catalogue order.
+// Everything a shopper is allowed to see: NEW pieces first, then the most
+// recently added at the top (see shopOrder).
 export async function getStorefrontArtworks(): Promise<Artwork[]> {
-  if (isDemoMode) return newFirst(DEMO_ARTWORKS);
+  if (isDemoMode) return shopOrder(DEMO_ARTWORKS);
 
   const supabase = createClient();
   const { data } = await supabase
     .from("artworks")
     .select("*")
     .in("status", ["available", "sold_out", "inquire_only"])
-    .order("catalogue_number", { ascending: true, nullsFirst: false })
     .order("created_at", { ascending: false })
     .returns<Artwork[]>();
-  return newFirst((await attachSizes(data ?? [])).map(withSaleExpiry));
+  return shopOrder((await attachSizes(data ?? [])).map(withSaleExpiry));
 }
 
 // Not-for-sale pieces shown on the About page, in catalogue order.

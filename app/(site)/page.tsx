@@ -53,8 +53,7 @@ export default async function HomePage() {
           </div>
           <div className="grid grid-cols-1 items-end gap-5 md:grid-cols-2 md:gap-8">
             <p className="m-0 max-w-[360px] text-[15px] leading-[1.45] md:text-[17px]">
-              Hyper-realistic paintings of everyday scenes by Sabha Sumaiya,
-              working primarily in acrylics.
+              Hyper-realistic paintings of everyday scenes by Sabha Sumaiya.
             </p>
             <div className="flex flex-col gap-2">
               <Link href="/shop" className="btn btn-primary">
